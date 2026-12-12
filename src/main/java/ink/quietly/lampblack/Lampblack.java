@@ -11,6 +11,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.commands.arguments.StringArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
@@ -52,7 +53,7 @@ public class Lampblack implements ModInitializer {
 			dispatcher.register(literal("pronouns")
 				.executes(this::clearPronouns)
 				.then(
-					argument("pronouns", StringArgumentType.greedyString())
+					argument("pronouns", StringArgument.greedyString())
 						.suggests((ignored, builder) -> {
 							if (Lampblack.CONFIG.suggestBasicPronouns) {
 								Lampblack.CONFIG.basicPronouns.forEach(builder::suggest);
@@ -80,7 +81,7 @@ public class Lampblack implements ModInitializer {
 	}
 
 	private int setPronouns(CommandContext<CommandSourceStack> ctx) {
-		var pronouns = StringArgumentType.getString(ctx, "pronouns");
+		var pronouns = StringArgument.getString(ctx, "pronouns");
 		if (pronouns.isEmpty()) {
 			// i don't believe greedy string allows for this, but hey. why not.
 			return clearPronouns(ctx);
