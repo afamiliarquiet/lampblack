@@ -1,8 +1,8 @@
 package ink.quietly.lampblack;
 
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.brigadier.suggestion.SuggestionProvider;
 import eu.pb4.placeholders.api.PlaceholderResult;
 import eu.pb4.placeholders.api.Placeholders;
 import net.fabricmc.api.ModInitializer;
@@ -11,6 +11,9 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.commands.arguments.StringArgument;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
@@ -26,6 +29,18 @@ public class Lampblack implements ModInitializer {
 	public static final Logger LOGGER = LoggerFactory.getLogger(ID);
 	public static final LampblackConfig CONFIG = LampblackConfig.createToml(FabricLoader.getInstance().getConfigDir(), "", ID, LampblackConfig.class);
 	public static boolean SWITCHY = FabricLoader.getInstance().isModLoaded("switchy");
+
+	private static final SuggestionProvider<CommandSourceStack> SUGGESTION_PROVIDER =
+		SuggestionProviders.serverOnly((server, ctx, builder) -> {
+				if (Lampblack.CONFIG.suggestBasicPronouns) {
+					Lampblack.CONFIG.basicPronouns.forEach(builder::suggest);
+				}
+				if (Lampblack.CONFIG.suggestFakePrompts) {
+					builder.suggest("<custom>", () -> "Type your preference here! Up to " + CONFIG.maxLength + " characters.");
+					builder.suggest("<blank>", () -> "Leave this space blank to clear your preference.");
+				}
+				return builder.buildFuture();
+			});
 
 	@Override
 	public void onInitialize() {
@@ -52,17 +67,8 @@ public class Lampblack implements ModInitializer {
 			dispatcher.register(literal("pronouns")
 				.executes(this::clearPronouns)
 				.then(
-					argument("pronouns", StringArgumentType.greedyString())
-						.suggests((ignored, builder) -> {
-							if (Lampblack.CONFIG.suggestBasicPronouns) {
-								Lampblack.CONFIG.basicPronouns.forEach(builder::suggest);
-							}
-							if (Lampblack.CONFIG.suggestFakePrompts) {
-								builder.suggest("<custom>", () -> "Type your preference here! Up to " + CONFIG.maxLength + " characters.");
-								builder.suggest("<blank>", () -> "Leave this space blank to clear your preference.");
-							}
-							return builder.buildFuture();
-						})
+					argument("pronouns", StringArgument.greedyString())
+						.suggests(SUGGESTION_PROVIDER)
 						.executes(this::setPronouns)
 				)
 			);
@@ -80,7 +86,7 @@ public class Lampblack implements ModInitializer {
 	}
 
 	private int setPronouns(CommandContext<CommandSourceStack> ctx) {
-		var pronouns = StringArgumentType.getString(ctx, "pronouns");
+		var pronouns = StringArgument.getString(ctx, "pronouns");
 		if (pronouns.isEmpty()) {
 			// i don't believe greedy string allows for this, but hey. why not.
 			return clearPronouns(ctx);
